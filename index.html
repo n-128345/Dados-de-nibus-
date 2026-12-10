@@ -292,7 +292,7 @@
 
 <div id="tela6" class="tela">
 <div class="topo-azul"><span class="voltar" id="voltarEmpresasBtn" onclick="voltarEmpresas()"><svg width="26" height="20" viewBox="0 0 34 28" fill="none"><path d="M32 14H6M6 14L18 3M6 14L18 25" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h1 id="tituloEmpresa">Rastreamento - RIO / SPPO / BRT <span style="font-size:11px;background:#A6CC39;color:#000;border-radius:999px;padding:2px 7px;vertical-align:middle">VERSAO-V11-VERCEL</span></h1></div>
-<div style="padding:10px 14px 6px;background:#fff"><b style="font-size:15px">API Centralizada - Rastreamento e Localizacao da Frota</b><div style="font-size:13px;color:#555">RIO, SPPO e BRT - Direto da API oficial SMTR via proxy - Sem veiculos.json, sem workflow</div><div id="statusAPI" style="font-size:12px;color:#b00;font-weight:700;margin-top:4px">Aguardando...</div><div id="debugAPI" style="font-size:11px;color:#666;white-space:pre-wrap"></div><button onclick="carregarOnibusReais()" style="margin-top:6px;background:#0094DA;color:#fff;border:none;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer">Tentar de novo</button></div>
+<div style="padding:10px 14px 6px;background:#fff"><b style="font-size:15px">API Centralizada - Rastreamento e Localizacao da Frota</b><div style="font-size:13px;color:#555">RIO, SPPO e BRT - Direto da API oficial SMTR via proxy - Sem veiculos.json, sem workflow</div><button id="VER-ONIBUS-AO-VIVO" onclick="abrirEmpresa('Rastreamento - RIO / SPPO / BRT')" style="width:calc(100% - 28px);margin:10px 14px;background:#0094DA;color:#fff;border:none;border-radius:999px;padding:14px;font-size:16px;font-weight:800;cursor:pointer;position:relative;z-index:999">VER ONIBUS AO VIVO - CLICA AQUI</button><div id="statusAPI" style="font-size:12px;color:#b00;font-weight:700;margin-top:4px">Aguardando...</div><div id="debugAPI" style="font-size:11px;color:#666;white-space:pre-wrap"></div><button onclick="carregarOnibusReais()" style="margin-top:6px;background:#0094DA;color:#fff;border:none;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer">Tentar de novo</button></div>
 <div id="mapaWrap" style="flex:1;min-height:0;position:relative;background:#ddd;overflow:hidden">
 <div id="mapaReal"></div><div id="busPopup" style="display:none;position:absolute;z-index:600;background:#fff;border:2px solid #000;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:240px;left:10px;top:10px"></div>
 <div style="position:absolute;left:10px;bottom:10px;background:#fff;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.2);z-index:500">Mapa oficial embutido - sem API, sem proxy, sem fetch - V10</div>
@@ -403,52 +403,18 @@ function iniciarRastreamento(){ if(typeof L==='undefined'){ statusAPI('Sem inter
 function voltarPara1(){ mostrar("tela1"); }
 var soFavoritos = false;
 var _tLoopEmpresas = null;
+setTimeout(function(){var l=document.getElementById("loopEmpresas"); if(l) l.style.display="none";},1500);
 function abrirEmpresas(){
-  mostrar("tela5");
+  document.querySelectorAll(".tela").forEach(function(x){x.classList.remove("ativa")});
+  var tela5=document.getElementById("tela5"); if(tela5) tela5.classList.add("ativa");
   soFavoritos = false;
-  renderEmpresas();
-  document.getElementById("listaEmpresas").style.display = "none";
-  document.getElementById("loopEmpresas").style.display = "flex";
-  document.getElementById("pesquisaEmpresasWrap").style.display = "";
-  document.getElementById("enviadoMsg").style.display = "none";
-  // Loop de 1s antes da listagem
-  clearTimeout(_tLoopEmpresas);
-  _tLoopEmpresas = setTimeout(function(){
-    if(!document.getElementById("tela5").classList.contains("ativa")) return;
-    document.getElementById("loopEmpresas").style.display = "none";
-    document.getElementById("listaEmpresas").style.display = "";
-  }, 1000);
+  try{ renderEmpresas(); }catch(e){}
+  var loop=document.getElementById("loopEmpresas"); if(loop) loop.style.display="none";
+  var lista=document.getElementById("listaEmpresas"); if(lista) lista.style.display="block";
+  var pesq=document.getElementById("pesquisaEmpresasWrap"); if(pesq) pesq.style.display="";
+  var env=document.getElementById("enviadoMsg"); if(env) env.style.display="none";
 }
-function voltarEmpresas(){
-  mostrar("tela5");
-  document.getElementById("listaEmpresas").style.display = "none";
-  document.getElementById("loopEmpresas").style.display = "flex";
-  document.getElementById("pesquisaEmpresasWrap").style.display = "";
-  document.getElementById("enviadoMsg").style.display = "none";
-  // Loop de 1s antes da listagem
-  clearTimeout(_tLoopEmpresas);
-  _tLoopEmpresas = setTimeout(function(){
-    if(!document.getElementById("tela5").classList.contains("ativa")) return;
-    document.getElementById("loopEmpresas").style.display = "none";
-    document.getElementById("listaEmpresas").style.display = "";
-  }, 1000);
-}
-document.getElementById("pesquisaEmpresas").addEventListener("input", renderEmpresas);
-
-
-document.getElementById("btnEscolherFoto").addEventListener("click", ()=>document.getElementById('pubFoto').click());
-document.getElementById("pubFoto").addEventListener("change", function(){ verFoto(this); });
-
-
-let toques = 0, timer = null;
-document.getElementById("logo").addEventListener("click", ()=>{
-  toques++; clearTimeout(timer); timer = setTimeout(()=>{ toques = 0; }, 800);
-  if(toques==3){ toques = 0; mostrar("telaADM"); var s=document.getElementById("senhaAdm"); if(s){ s.value=""; s.focus(); } atualizarBtnAdm(); }
-});
-
-
-// --- ADM: senha = código do GitHub. ENTRAR só fica fluorescente quando colar algo ---
-let tokenAdm = "";
+function voltarEmpresas(){ abrirEmpresas(); }
 function atualizarBtnAdm(){
   var s = document.getElementById("senhaAdm");
   var b = document.getElementById("btnEntrarAdm");
