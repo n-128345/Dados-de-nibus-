@@ -1,0 +1,13 @@
+{
+  "name": "Destino BRT",
+  "short_name": "Destino BRT",
+  "description": "Destino BRT - Linhas e BRTs ao vivo",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFC107",
+  "icons": [
+    {"src": "destino-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "destino-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
