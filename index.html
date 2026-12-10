@@ -294,39 +294,39 @@
 
 <script>
 empresas = [
-  "10 - Terminal Santa Cruz x Alvorada (Expresso)",
-  "11 - Terminal Santa Cruz x Alvorada (Parador) (Noturno)",
-  "12 - Pingo D'Água x Alvorada (Expresso)",
-  "13 - Mato Alto x Alvorada (Expresso)*",
-  "14 - Paciência x Salvador Allende (Semidireto)*",
-  "15 - Terminal Curral Falso x Alvorada",
-  "17 - Campo Grande x Terminal Santa Cruz (Parador)",
-  "18 - Recreio Shopping x Jardim Oceânico (Expresso)*",
-  "19 - Pingo D'Água x Salvador Allende (Expresso)*",
-  "20 - Santa Cruz x Salvador Allende (Expresso)*",
-  "22 - Alvorada x Jardim Oceânico (Parador)",
-  "25 - Mato Alto x Alvorada (Parador)",
-  "28 - Terminal Pingo d'Água x Terminal Curral Falso",
-  "31 - Vicente de Carvalho x Alvorada (Semidireto)*",
-  "35 - Madureira x Alvorada (Parador)",
-  "38 - Galeão x Alvorada (Parador) (Noturno)",
-  "40 - Madureira x Alvorada (Expresso)",
-  "41 - Madureira x Recreio (Expresso)*",
-  "42 - Galeão x Manaceia (Parador)",
-  "43 - Santa Efigênia x Fundão (Expresso)*",
-  "46 - Penha x Alvorada (Expresso)",
-  "50 - Centro Olímpico x Jardim Oceânico (Parador)",
-  "51 - Recreio x Deodoro (Parador)",
-  "52 - Alvorada x Deodoro (Parador)*",
-  "53 - Alvorada x Sulacap (Expresso)",
-  "60 - Deodoro x Terminal Intermodal Gentileza (PARADOR)",
-  "61 - Deodoro x Terminal Intermodal Gentileza (EXPRESSO)",
-  "67 - Deodoro x Terminal Campo Grande",
-  "68 - Deodoro x Bangu",
-  "71 - Vigário Geral/Praça 2 x Terminal Intermodal Gentileza - [EXPRESSO]*",
-  "80 - Penha x Terminal Intermodal Gentileza (PARADOR)",
-  "90 - Fundão x Terminal Intermodal Gentileza (PARADOR)",
-  "ESP01 - Galeão x Terminal Intermodal Gentileza (DIRETO)"
+  "10 - Terminal Santa Cruz - Alvorada (Expresso)",
+  "11 - Terminal Santa Cruz - Alvorada (Parador) (Noturno)",
+  "12 - Pingo D'Água - Alvorada (Expresso)",
+  "13 - Mato Alto - Alvorada (Expresso)",
+  "14 - Paciência - Salvador Allende (Semidireto)",
+  "15 - Terminal Curral Falso - Alvorada",
+  "17 - Campo Grande - Terminal Santa Cruz (Parador)",
+  "18 - Recreio Shopping - Jardim Oceânico (Expresso)",
+  "19 - Pingo D'Água - Salvador Allende (Expresso)",
+  "20 - Santa Cruz - Salvador Allende (Expresso)",
+  "22 - Alvorada - Jardim Oceânico (Parador)",
+  "25 - Mato Alto - Alvorada (Parador)",
+  "28 - Terminal Pingo d'Água - Terminal Curral Falso",
+  "31 - Vicente de Carvalho - Alvorada (Semidireto)",
+  "35 - Madureira - Alvorada (Parador)",
+  "38 - Galeão - Alvorada (Parador) (Noturno)",
+  "40 - Madureira - Alvorada (Expresso)",
+  "41 - Madureira - Recreio (Expresso)",
+  "42 - Galeão - Manaceia (Parador)",
+  "43 - Santa Efigênia - Fundão (Expresso)",
+  "46 - Penha - Alvorada (Expresso)",
+  "50 - Centro Olímpico - Jardim Oceânico (Parador)",
+  "51 - Recreio - Deodoro (Parador)",
+  "52 - Alvorada - Deodoro (Parador)",
+  "53 - Alvorada - Sulacap (Expresso)",
+  "60 - Deodoro - Terminal Intermodal Gentileza (PARADOR)",
+  "61 - Deodoro - Terminal Intermodal Gentileza (EXPRESSO)",
+  "67 - Deodoro - Terminal Campo Grande",
+  "68 - Deodoro - Bangu",
+  "71 - Vigário Geral/Praça 2 - Terminal Intermodal Gentileza - [EXPRESSO]",
+  "80 - Penha - Terminal Intermodal Gentileza (PARADOR)",
+  "90 - Fundão - Terminal Intermodal Gentileza (PARADOR)",
+  "ESP01 - Galeão - Terminal Intermodal Gentileza (DIRETO)"
 ];
 const ordenarAlfabeticamente = lista => [...lista].sort((a, b) =>
   a.localeCompare(b, "pt-BR", { sensitivity: "base" })
@@ -642,7 +642,7 @@ function _abrirSentidoLinha(nome){
   _linhaSelNome = nome;
   var semCodigo = nome.split(' - ').slice(1).join(' - ') || nome;
   var semParenteses = semCodigo.replace(/\s*\([^)]*\)\s*$/,'').trim();
-  var partes = semParenteses.split(' x ');
+  var partes = semParenteses.split(' - ');
   var lugarA = (partes[0]||'Ida').trim().toUpperCase();
   var lugarB = (partes[1]||'Volta').trim().toUpperCase();
   var c1 = document.getElementById('c1');
@@ -667,7 +667,7 @@ document.addEventListener('click', function(e){
 });
 async function abrirMapaBRT(sentido){
   if(typeof mostrar==='function') mostrar('tela6');
-  var _tit=document.getElementById('tituloEmpresa'); if(_tit) _tit.textContent='Itinerário - '+(_linhaSelNome||'');
+  var _tit=document.getElementById('tituloEmpresa'); if(_tit) _tit.textContent='Itinerário';
 if(typeof mostrar==='function') mostrar('tela6');
   var codigo = _codigoLinha(_linhaSelNome);
   var div = document.getElementById('fotosEmpresa');
@@ -677,14 +677,14 @@ if(typeof mostrar==='function') mostrar('tela6');
     var trips = _csv2(tripsTxt).filter(function(x){ return (x.route_id===codigo || x.route_short_name===codigo) && Number(x.direction_id)===sentido; });
     if(!trips.length) trips = _csv2(tripsTxt).filter(function(x){ return (x.route_id===codigo || x.route_short_name===codigo); });
     var shapeId = trips.length ? trips[0].shape_id : '';
-    var shapesTxt = await (await fetch('shapes-pequeno.txt?v='+Date.now())).text();
+    var shapesTxt = await (await fetch('shapes-pequeno.txt?v='+Date.now())).text(); if(!shapesTxt || shapesTxt.length<100){ try{ shapesTxt = await (await fetch('shapes.txt?v='+Date.now())).text(); }catch(e){} }
     var shapes = _csv2(shapesTxt).filter(function(s){ return s.shape_id===shapeId; }).sort(function(a,b){ return Number(a.shape_pt_sequence)-Number(b.shape_pt_sequence); });
     var pts = shapes.map(function(s){ return [Number(s.shape_pt_lat), Number(s.shape_pt_lon)]; });
     var veic = [];
     try{ var r = await fetch('/.netlify/functions/veiculos'); var j = await r.json(); veic = (j.veiculos||j||[]).filter(function(v){ return String(v.linha||v.route_id||v.codigo||'')===codigo || String(v.linha||'').split(' ')[0]===codigo; }); }catch(e){}
     var center = pts.length ? pts[Math.floor(pts.length/2)] : [-22.9, -43.4];
     if(div){
-      div.innerHTML = '<div id="mapaBRT" style="width:100%;height:60vh;border-radius:12px;overflow:hidden"></div><div style="padding:10px;font-size:14px">BRTs nessa linha: '+veic.length+'</div>';
+      div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><div style="padding:10px;font-size:14px">BRTs nessa linha: '+veic.length+'</div>';
       // Usa Leaflet se já carregado, senão carrega
       var loadLeaf = function(cb){
         if(window.L){ cb(); return; }
@@ -694,8 +694,8 @@ if(typeof mostrar==='function') mostrar('tela6');
       loadLeaf(function(){
         var map = L.map('mapaBRT').setView(center, 12);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-        if(pts.length) L.polyline(pts,{color:'#FFC107',weight:4}).addTo(map);
-        veic.forEach(function(v){ if(v.latitude && v.longitude) L.marker([Number(v.latitude), Number(v.longitude)], {icon: L.divIcon({className:'', html:'<img src="'+BUS_IMG+'" style="width:28px;height:28px;object-fit:contain">', iconSize:[22,22]})}).addTo(map); });
+        if(pts.length) L.polyline(pts,{color:'#FFC107',weight:6,opacity:0.9}).addTo(map);
+        veic.forEach(function(v){ if(v.latitude && v.longitude) L.marker([Number(v.latitude), Number(v.longitude)], {icon: L.divIcon({className:'', html:'<div style="display:flex;flex-direction:column;align-items:center"><div style="width:44px;height:44px;background:#FFC107;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:30px;height:30px;object-fit:contain;background:transparent"></div><div style="background:#FFFFFF;color:#000000;font-size:10px;font-weight:800;border:1px solid #000000;border-radius:6px;padding:1px 4px;margin-top:2px;white-space:nowrap">'+(v.ordem||v.id||'')+'</div></div>', iconSize:[44,60], iconAnchor:[22,30]})}).addTo(map); });
         if(pts.length) map.fitBounds(pts);
       });
     }
@@ -739,6 +739,12 @@ forcarAmarelo();
 .modal-handle{width:32px;height:4px;background:#A9A9A9;border-radius:2px;margin:0 auto 10px auto}
 .modal-titulo{color:#000000;font-size:11px;font-weight:600;margin-bottom:8px}
 .card{background:#FFC107;border:1px solid #FFC107;border-radius:10px;padding:10px 12px;margin-bottom:7px;text-align:center;color:#000000;font-weight:800;text-transform:uppercase;cursor:pointer;pointer-events:auto}
+</style>
+
+<style>
+#fotosEmpresa{width:100% !important;flex:1 !important;padding:0 !important;margin:0 !important;display:flex !important;flex-direction:column !important}
+#mapaBRT{width:100% !important;flex:1 !important;min-height:70vh !important}
+.leaflet-container{width:100% !important;height:100% !important}
 </style>
 </body>
 </html>
