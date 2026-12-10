@@ -12,9 +12,9 @@ function mostrarLista(){ var l=document.getElementById('lista'); l.style.display
 function abrirMapa(){ document.getElementById('areaMapa').style.display='block'; carregar(); }
 function status(m){ document.getElementById('status').textContent=m; }
 async function carregar(){
-  status('Buscando oficiais via /api/veiculos...');
+  status('Buscando oficiais...');
   try{
-    var r=await fetch('/api/veiculos?v='+Date.now());
+    var r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent('https://dados.mobilidade.rio.br/api/v1/gtfs/vehicles?v='+Date.now()));
     if(!r.ok) throw new Error('API '+r.status);
     var j=await r.json(); var lista=Array.isArray(j)?j:(j.veiculos||[]);
     if(!lista.length){ status('Veio vazio - tente de novo em 1 min'); return; }
