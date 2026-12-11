@@ -464,7 +464,7 @@ async function abrirMapaBRT(sentido){
       return mk0;
     }
     var mk = L.marker([Number(_lat), Number(_lng)], {icon: _iconeBus()});
-    mk.addTo(map); mk.bindPopup(_popupBus(_pref), {className:'popup-mini', offset:[0,-13], closeButton:false, maxWidth:200, minWidth:0});
+    mk.addTo(map); mk.bindPopup(_popupBus(_pref), {className:'popup-mini', offset:[0,-9], closeButton:false, maxWidth:200, minWidth:0});
     if(_pref) window._marcadoresBRT[_pref]=mk;
     return mk;
   };
