@@ -450,10 +450,10 @@ async function abrirMapaBRT(sentido){
   if(window._mapBRT){ try{ window._mapBRT.remove(); }catch(e){} window._mapBRT=null; }
   window._marcadoresBRT = {};
   var div = document.getElementById('fotosEmpresa');
-  if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><style>.popup-mini .leaflet-popup-content-wrapper{padding:2px 5px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25)}.popup-mini .leaflet-popup-content{margin:0;font-size:15px;line-height:1.25;white-space:nowrap}.popup-mini .leaflet-popup-tip{width:8px;height:8px}</style>';
+  if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><style>.popup-mini .leaflet-popup-content-wrapper{padding:2px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:auto!important}.popup-mini .leaflet-popup-content{margin:0;padding:0;font-size:13px;line-height:1.25;white-space:nowrap;text-align:center}.popup-mini .leaflet-popup-tip{width:8px;height:8px}</style>';
   var _mesmaLinha = function(v){ var l=String(v.linha||v.route_id||v.codigo||''); return l===codigo || l.split(' ')[0]===codigo; };
-  var _iconeBus = function(){ return L.divIcon({className:'', html:'<div style="width:35px;height:35px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:25px;height:25px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[35,35], iconAnchor:[18,18]}); };
-  var _popupBus = function(pref){ return '<span style="font-size:15px;line-height:1.25">'+pref+'</span>'; };
+  var _iconeBus = function(){ return L.divIcon({className:'', html:'<div style="width:33px;height:33px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:23px;height:23px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[33,33], iconAnchor:[17,17]}); };
+  var _popupBus = function(pref){ return '<span style="font-size:13px;line-height:1.25">'+pref+'</span>'; };
   var _colocarVeiculo = function(map, nv){
     var _lat=Array.isArray(nv)?nv[4]:(nv.latitude||nv.lat); var _lng=Array.isArray(nv)?nv[3]:(nv.longitude||nv.lng||nv.lon);
     var _pref=String(Array.isArray(nv)?nv[0]:(nv.id_veiculo||nv.idVeiculo||nv.ordem||nv.prefixo||nv.codigoVeiculo||nv.codigo_veiculo||nv.veiculo||nv.codigo||nv.id||nv.vehicle_id||nv.placa||nv.order||nv.numero||''));
@@ -464,7 +464,7 @@ async function abrirMapaBRT(sentido){
       return mk0;
     }
     var mk = L.marker([Number(_lat), Number(_lng)], {icon: _iconeBus()});
-    mk.addTo(map); mk.bindPopup(_popupBus(_pref), {className:'popup-mini', offset:[0,-19], closeButton:false, maxWidth:160, minWidth:60});
+    mk.addTo(map); mk.bindPopup(_popupBus(_pref), {className:'popup-mini', offset:[0,-13], closeButton:false, maxWidth:200, minWidth:0});
     if(_pref) window._marcadoresBRT[_pref]=mk;
     return mk;
   };
