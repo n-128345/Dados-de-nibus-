@@ -75,7 +75,8 @@
   .rodape{height:8px;background:#A9A9A9;border-radius:26px 26px 0 0;box-shadow:none;flex-shrink:0;position:relative;z-index:10;display:flex;align-items:center;justify-content:center;gap:16px}
               .detro-loader-container{display:inline-flex;align-items:center;justify-content:center}
   #detro-native-canvas{display:block;width:50px;height:50px}
-  #tela5 .rodape, #tela6 .rodape{background:#A9A9A9;height:15px;border-radius:8px;box-shadow:0 -3px 8px rgba(0,0,0,.18);margin:0 12px 8px}
+  #tela6 .rodape{display:none !important}
+  #tela5 .rodape{background:#A9A9A9;height:15px;border-radius:8px;box-shadow:0 -3px 8px rgba(0,0,0,.18);margin:0 12px 8px}
   #loopEmpresas{flex:1;min-height:0;background:white;display:none;flex-direction:column;justify-content:center;align-items:center;min-height:200px;width:100%}
   #tela5:not(.ativa) #listaEmpresas, #tela5:not(.ativa) .rodape, #tela5:not(.ativa) #loopEmpresas, #tela5:not(.ativa) #pesquisaEmpresasWrap{display:none !important}
   #tela1 .rodape, #tela1 #listaEmpresas, #tela1 #loopEmpresas{display:none !important}
@@ -289,7 +290,6 @@
     <h1 id="tituloEmpresa">Itinerário</h1>
   </div>
   <div class="fotos-lista" id="fotosEmpresa"></div>
-  <div class="rodape"></div>
 </div>
 
 <script>
@@ -441,7 +441,7 @@ function abrirEmpresa(nome){
 function mostrar(id){
   document.querySelectorAll(".tela").forEach(t=>t.classList.remove("ativa"));
   document.getElementById(id).classList.add("ativa");
-  if(id !== "tela5"){ document.getElementById("loopEmpresas").style.display = "none"; document.getElementById("listaEmpresas").style.display = "none"; document.getElementById("enviadoMsg").style.display = "none"; document.getElementById("pesquisaEmpresasWrap").style.display = "none"; }
+  if(id !== "tela5"){ document.getElementById("loopEmpresas").style.display = "none"; document.getElementById("enviadoMsg").style.display = "none"; }
 }
 function abrirFale(){ mostrar("tela2"); }
 function voltarPara1(){ mostrar("tela1"); }
@@ -455,7 +455,6 @@ function abrirEmpresas(){
   document.getElementById("loopEmpresas").style.display = "flex";
   document.getElementById("pesquisaEmpresasWrap").style.display = "";
   document.getElementById("enviadoMsg").style.display = "none";
-  // Loop de 1s antes da listagem
   clearTimeout(_tLoopEmpresas);
   _tLoopEmpresas = setTimeout(function(){
     if(!document.getElementById("tela5").classList.contains("ativa")) return;
@@ -465,11 +464,11 @@ function abrirEmpresas(){
 }
 function voltarEmpresas(){
   mostrar("tela5");
+  renderEmpresas();
   document.getElementById("listaEmpresas").style.display = "none";
   document.getElementById("loopEmpresas").style.display = "flex";
   document.getElementById("pesquisaEmpresasWrap").style.display = "";
   document.getElementById("enviadoMsg").style.display = "none";
-  // Loop de 1s antes da listagem
   clearTimeout(_tLoopEmpresas);
   _tLoopEmpresas = setTimeout(function(){
     if(!document.getElementById("tela5").classList.contains("ativa")) return;
@@ -670,8 +669,11 @@ async function abrirMapaBRT(sentido){
   var _tit=document.getElementById('tituloEmpresa'); if(_tit) _tit.textContent='Itinerário';
 if(typeof mostrar==='function') mostrar('tela6');
   var codigo = _codigoLinha(_linhaSelNome);
+  if(window._intervalBRT) clearInterval(window._intervalBRT);
+  if(window._mapBRT){ try{ window._mapBRT.remove(); }catch(e){} window._mapBRT=null; }
+  window._marcadoresBRT = {};
   var div = document.getElementById('fotosEmpresa');
-  if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div>';
+  if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center"><div style="width:44px;height:44px;border-radius:50%;border:4px solid #A9A9A9;border-top-color:#FFC107;animation:giraLoop 0.8s linear infinite"></div></div><style>@keyframes giraLoop{to{transform:rotate(360deg)}}</style>';
   try{
     // 1. routes.txt: acha o route_id de verdade pelo número da linha (route_short_name)
     var routesTxt = await (await fetch('routes.txt')).text();
@@ -688,7 +690,8 @@ if(typeof mostrar==='function') mostrar('tela6');
     var shapes = _csv2(shapesTxt2).filter(function(s){ return String(s.shape_id||'').trim()===String(shapeId||'').trim(); }).sort(function(a,b){ return Number(a.shape_pt_sequence)-Number(b.shape_pt_sequence); });
     var pts = shapes.filter(function(s){ return s.shape_pt_lat && s.shape_pt_lon; }).map(function(s){ return [Number(s.shape_pt_lat), Number(s.shape_pt_lon)]; });
     var veic = [];
-    try{ var r = await fetch('/.netlify/functions/veiculos'); var j = await r.json(); veic = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]).filter(function(v){ return String(v.linha||v.route_id||v.codigo||'')===codigo || String(v.linha||'').split(' ')[0]===codigo; }); }catch(e){}
+    var _mesmaLinha = function(v){ var l=String(v.linha||v.route_id||v.codigo||''); return l===codigo || l.split(' ')[0]===codigo; };
+    try{ var r = await fetch('/.netlify/functions/veiculos'); var j = await r.json(); veic = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]).filter(_mesmaLinha); }catch(e){}
     var center = pts.length ? pts[Math.floor(pts.length/2)] : [-22.9, -43.4];
     if(div){
       if(!document.getElementById('mapaBRT')){ div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div>'; }
@@ -699,9 +702,25 @@ if(typeof mostrar==='function') mostrar('tela6');
         var sc=document.createElement('script'); sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload=cb; document.head.appendChild(sc);
       };
       loadLeaf(function(){
-        var map = L.map('mapaBRT').setView(center, 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map); setInterval(async function(){ try{ var rr=await fetch('/.netlify/functions/veiculos'); var jj=await rr.json(); var vv=(jj.veiculos||jj.resultado||jj.data||jj.vehicles||jj||[]).filter(function(x){ return String(x.linha||x.route_id||x.codigo||'')===codigo; }); vv.forEach(function(nv){ var _lat2=Array.isArray(nv)?nv[4]:(nv.latitude||nv.lat); var _lng2=Array.isArray(nv)?nv[3]:(nv.longitude||nv.lng||nv.lon); var _pref2=Array.isArray(nv)?nv[0]:(nv.id_veiculo||nv.idVeiculo||nv.ordem||nv.prefixo||nv.id||''); var mk2=Object.values(map._layers).find(function(l){ return l._tooltip && l._tooltip._content==_pref2; }); if(mk2 && _lat2 && _lng2){ mk2.setLatLng([Number(_lat2), Number(_lng2)]); } }); }catch(e){} }, 15000); if(pts.length){ L.polyline(pts,{color:'#FFC107',weight:6,opacity:0.95}).addTo(map); map.fitBounds(pts); }
-        veic.forEach(function(v){ var _lat = Array.isArray(v) ? v[4] : (v.latitude||v.lat); var _lng = Array.isArray(v) ? v[3] : (v.longitude||v.lng||v.lon); var _pref=(Array.isArray(v) ? v[0] : (v.id_veiculo||v.idVeiculo||v.ordem||v.prefixo||v.codigoVeiculo||v.codigo_veiculo||v.veiculo||v.codigo||v.id||v.vehicle_id||v.placa||v.order||v.numero||'')); if(!_pref) _pref=''; if(_lat && _lng) { var mk = L.marker([Number(_lat), Number(_lng)], {icon: L.divIcon({className:'', html:'<div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto"><div style="width:30px;height:30px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:auto"><img src="'+BUS_IMG+'" style="width:20px;height:20px;object-fit:contain;background:#FFFFFF"></div><div style="background:#FFFFFF;color:#000000;font-size:10px;font-weight:800;border:1px solid #000000;border-radius:6px;padding:1px 4px;margin-top:2px;white-space:nowrap;pointer-events:auto">'+_pref+'</div></div>', iconSize:[30,50], iconAnchor:[15,15]})}); mk.addTo(map); mk.bindPopup('<b>Prefixo: '+_pref+'</b><br>Velocidade: '+(v.velocidade||v.speed||0)+' km/h'); mk.on('click', function(){ mk.openPopup(); }); } });
+        var map = L.map('mapaBRT').setView(center, 12); window._mapBRT = map;
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map); if(window._intervalBRT) clearInterval(window._intervalBRT);
+        window._intervalBRT = setInterval(async function(){
+          if(!document.getElementById('tela6').classList.contains('ativa')) return;
+          try{
+            var rr=await fetch('/.netlify/functions/veiculos'); var jj=await rr.json();
+            var vv=(jj.veiculos||jj.resultado||jj.data||jj.vehicles||jj||[]).filter(_mesmaLinha);
+            var vistos={};
+            vv.forEach(function(nv){
+              var _lat2=Array.isArray(nv)?nv[4]:(nv.latitude||nv.lat); var _lng2=Array.isArray(nv)?nv[3]:(nv.longitude||nv.lng||nv.lon);
+              var _pref2=String(Array.isArray(nv)?nv[0]:(nv.id_veiculo||nv.idVeiculo||nv.ordem||nv.prefixo||nv.codigoVeiculo||nv.codigo_veiculo||nv.veiculo||nv.codigo||nv.id||nv.vehicle_id||nv.placa||nv.order||nv.numero||''));
+              if(!_pref2 || !_lat2 || !_lng2) return; vistos[_pref2]=true;
+              if(window._marcadoresBRT[_pref2]){ window._marcadoresBRT[_pref2].setLatLng([Number(_lat2), Number(_lng2)]); if(window._marcadoresBRT[_pref2].getPopup()) window._marcadoresBRT[_pref2].setPopupContent('<b>Prefixo: '+_pref2+'</b><br>Velocidade: '+(nv.velocidade||nv.speed||0)+' km/h'); }
+              else { var mkN = L.marker([Number(_lat2), Number(_lng2)], {icon: L.divIcon({className:'', html:'<div style="width:35px;height:35px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:25px;height:25px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[35,35], iconAnchor:[18,18]})}); mkN.addTo(map); mkN.bindPopup('<b>Prefixo: '+_pref2+'</b><br>Velocidade: '+(nv.velocidade||nv.speed||0)+' km/h'); window._marcadoresBRT[_pref2]=mkN; }
+            });
+            Object.keys(window._marcadoresBRT).forEach(function(k){ if(!vistos[k]){ map.removeLayer(window._marcadoresBRT[k]); delete window._marcadoresBRT[k]; } });
+          }catch(e){}
+        }, 15000); if(pts.length){ L.polyline(pts,{color:'#FFC107',weight:6,opacity:0.95}).addTo(map); map.fitBounds(pts); }
+        veic.forEach(function(v){ var _lat = Array.isArray(v) ? v[4] : (v.latitude||v.lat); var _lng = Array.isArray(v) ? v[3] : (v.longitude||v.lng||v.lon); var _pref=String(Array.isArray(v) ? v[0] : (v.id_veiculo||v.idVeiculo||v.ordem||v.prefixo||v.codigoVeiculo||v.codigo_veiculo||v.veiculo||v.codigo||v.id||v.vehicle_id||v.placa||v.order||v.numero||'')); if(!_lat || !_lng) return; var mk = L.marker([Number(_lat), Number(_lng)], {icon: L.divIcon({className:'', html:'<div style="width:35px;height:35px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:25px;height:25px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[35,35], iconAnchor:[18,18]})}); mk.addTo(map); mk.bindPopup('<b>Prefixo: '+_pref+'</b><br>Velocidade: '+(v.velocidade||v.speed||0)+' km/h'); if(_pref) window._marcadoresBRT[_pref]=mk; });
       });
     }
   }catch(e){
