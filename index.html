@@ -410,23 +410,28 @@ async function abrirMapaBRT(sentido){
   window._marcadoresBRT = {};
   var div = document.getElementById('destinoBRT');
   if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><style>.popup-mini .leaflet-popup-content-wrapper{padding:2px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:auto!important}.popup-mini .leaflet-popup-content{margin:0;padding:0;font-size:13px;line-height:1.25;white-space:nowrap;text-align:center}.popup-mini .leaflet-popup-tip{width:8px;height:8px}</style>';
-  var _mesmaLinha = function(v){ var l=String(v.linha||v.route_id||v.codigo||''); return l===codigo || l.split(' ')[0]===codigo; };
+  var _mesmaLinha = function(v){ var l=String(Array.isArray(v)?(v[1]||v[2]||''):((v.linha||v.servico||v.route_id||v.codigo||v.id_linha||''))); return l===codigo || l.split(' ')[0]===codigo; };
   var _iconeBus = function(){ return L.divIcon({className:'', html:'<div style="width:33px;height:33px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:23px;height:23px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[33,33], iconAnchor:[17,17]}); };
   var _popupBus = function(pref){ return '<span style="font-size:13px;line-height:1.25">'+pref+'</span>'; };
+  var _prefixoVeiculo=function(nv){
+    var txt='';
+    try{ txt=JSON.stringify(nv)||''; }catch(e){ txt=String(nv); }
+    /* 1) procura LETRA + NUMEROS em qualquer parte do objeto (qualquer nome de campo) */
+    var m=txt.match(/"[^"]*"\s*:\s*"([A-Za-z]{1,3}\d{3,6})"/);
+    if(m) return m[1].toUpperCase();
+    /* 2) valores soltos no formato array: ["C12345", ...] */
+    var m2=txt.match(/"([A-Za-z]{1,3}\d{3,6})"/);
+    if(m2) return m2[1].toUpperCase();
+    /* 3) letra e numero em campos separados: {"letra":"C","ordem":"12345"} */
+    var ml=txt.match(/"[A-Za-z]*letra[A-Za-z]*"\s*:\s*"([A-Za-z])"/i);
+    var mn=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
+    if(ml && mn) return ml[1].toUpperCase()+mn[1];
+    /* 4) so numero: devolve o numero (a API nao mandou letra nenhuma) */
+    var m3=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
+    return m3 ? m3[1] : '';
+  };
   var _colocarVeiculo = function(map, nv){
     var _lat=Array.isArray(nv)?nv[4]:(nv.latitude||nv.lat); var _lng=Array.isArray(nv)?nv[3]:(nv.longitude||nv.lng||nv.lon);
-    var _prefixoVeiculo=function(nv){
-      var cands=[];
-      if(Array.isArray(nv)){ cands=nv.slice(); }
-      else { ['prefixo','ordem','ordem_completa','codigo_ordem','id_veiculo','idVeiculo','codigoVeiculo','codigo_veiculo','veiculo','codigo','id','vehicle_id','placa','numero','order','letra','sigla','tipo','prefixo_letra'].forEach(function(k){ if(nv[k]!=null) cands.push(nv[k]); }); }
-      cands=cands.map(function(c){ return String(c).trim(); }).filter(Boolean);
-      var comLetra=cands.find(function(c){ return /[A-Za-z]/.test(c) && /\d/.test(c); });
-      if(comLetra) return comLetra;
-      var letra=cands.find(function(c){ return /^[A-Za-z]$/.test(c); });
-      var num=cands.find(function(c){ return /^\d+$/.test(c) && c.length>=3; });
-      if(letra && num) return letra.toUpperCase()+num;
-      return cands.find(function(c){ return /^\d+$/.test(c); }) || cands[0] || '';
-    };
     var _pref=_prefixoVeiculo(nv);
     if(!_lat || !_lng) return null;
     if(_pref && window._marcadoresBRT[_pref]){
