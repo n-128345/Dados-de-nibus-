@@ -194,20 +194,36 @@ function voltarItinerário(){
   if(_linhaSelNome){ _abrirSentidoLinha(_linhaSelNome); }
 }
 
-// SO BRT. Sem sppo (fora do ar). Sem Netlify (conta derrubada).
-// Unico endereco: its.mobilidade.rio modo=brt, pelas 2 que responderam no teste: allorigins e corsproxy.
-var _tentativasSemVeiculo = 0;
-function _mostrarFallbackMapa(){
+// SO BRT. Sem sppo (fora do ar). Sem Netlify. SEM botao de mapa oficial (ele so abria busca de estacoes no Google Maps, nao onibus ao vivo).
+// A API oficial devolve os onibus em formato que muda de lugar: a busca varre o JSON inteiro ate achar a lista de veiculos
+// (qualquer lista de objetos que tenha latitude/longitude), em vez de so olhar em j.veiculos / j.data.
+// Se uma tentativa vier vazia, tenta a proxima. Nunca apaga o mapa e nunca desiste com mensagem falsa de bloqueio.
+var _tentativaBRT = 0;
+function _mostrarStatusBRT(msg){
   var div = document.getElementById('destinoBRT'); if(!div) return;
-  var b = document.getElementById('fallbackBRT');
-  if(!b){ b = document.createElement('div'); b.id='fallbackBRT'; div.appendChild(b); }
-  // Banner, NAO apaga o mapa
-  b.innerHTML = '<div style="padding:10px 14px;text-align:center;font-family:system-ui,sans-serif;background:#FFF3CD;border-radius:10px;margin:8px">'
-    + '<p style="font-size:14px;font-weight:700;margin:0">A API oficial bloqueou a leitura agora.</p>'
-    + '<a href="https://www.google.com/maps/search/BRT+Rio+de+Janeiro/@-22.9068,-43.1729,12z/data=!5m1!1e2" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:10px 18px;background:#0094DA;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">Abrir mapa oficial</a></div>';
-  b.style.display='block';
+  var b = document.getElementById('statusBRT');
+  if(!b){ b = document.createElement('div'); b.id='statusBRT'; b.style.cssText='position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:999;background:rgba(255,255,255,.95);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.2)'; div.style.position='relative'; div.appendChild(b); }
+  b.textContent = msg; b.style.display='block';
 }
-function _esconderFallbackMapa(){ var b=document.getElementById('fallbackBRT'); if(b) b.style.display='none'; }
+function _esconderStatusBRT(){ var b=document.getElementById('statusBRT'); if(b) b.style.display='none'; }
+function _acharListaVeiculos(j){
+  // varre o JSON em profundidade: primeira lista de objetos com latitude/longitude (ou lat/lng) eh a lista de veiculos
+  var achada = null;
+  var visita = function(x, prof){
+    if(achada || prof > 6 || !x) return;
+    if(Array.isArray(x)){
+      if(x.length && typeof x[0] === 'object' && x[0] !== null){
+        var o = x[0];
+        if(o.latitude!=null || o.lat!=null || o.longitude!=null || o.lng!=null || o.lon!=null){ achada = x; return; }
+      }
+      for(var i=0;i<x.length && !achada;i++) visita(x[i], prof+1);
+    } else if(typeof x === 'object'){
+      for(var k in x){ if(!achada) visita(x[k], prof+1); }
+    }
+  };
+  visita(j, 0);
+  return achada;
+}
 async function _buscarVeiculos(){
   var norm = function(lista){
     if(!Array.isArray(lista)) return [];
@@ -221,11 +237,17 @@ async function _buscarVeiculos(){
       return out;
     });
   };
-  var brt = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000';
-  var fontes = [
-    'https://api.allorigins.win/raw?url=' + encodeURIComponent(brt),
-    'https://corsproxy.io/?url=' + encodeURIComponent(brt)
-  ];
+  _tentativaBRT++;
+  _mostrarStatusBRT('Buscando ônibus ao vivo... (tentativa ' + _tentativaBRT + ')');
+  // Variacoes do MESMO endereco BRT. A ultima sem "modo" volta todos os modos e filtra por v.modo === 'brt' abaixo.
+  var base = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos';
+  var urls = [ base + '?modo=brt&limit=5000', base + '?modo=BRT&limit=5000', base + '?sistema=brt&limit=5000', base + '?limit=5000' ];
+  var fontes = [];
+  urls.forEach(function(u){
+    fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u));
+    fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u));
+    fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u));
+  });
   for(var i=0;i<fontes.length;i++){
     try{
       var r = await fetch(fontes[i]);
@@ -233,13 +255,18 @@ async function _buscarVeiculos(){
       var txt = await r.text();
       if(!txt || txt.length < 10) continue;
       var j = JSON.parse(txt);
-      var lista = j.veiculos || j.data || j.resultado || j.vehicles || j.contents || (Array.isArray(j) ? j : []);
-      if(typeof lista === 'string'){ try{ lista = JSON.parse(lista); }catch(e){} }
-      if(lista && lista.length){ _tentativasSemVeiculo = 0; _esconderFallbackMapa(); return {veiculos: norm(lista)}; }
+      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ continue; } }
+      var lista = _acharListaVeiculos(j);
+      if(lista && lista.length){
+        // Se a resposta veio sem "modo", descarta o que nao for BRT
+        var temModo = lista.some(function(v){ return v && v.modo != null; });
+        if(temModo) lista = lista.filter(function(v){ return v && String(v.modo).toLowerCase() === 'brt'; });
+        if(lista.length){ _esconderStatusBRT(); return {veiculos: norm(lista)}; }
+      }
     }catch(e){}
   }
-  _tentativasSemVeiculo++;
-  if(_tentativasSemVeiculo >= 2) _mostrarFallbackMapa();
+  // Nao achou nada desta vez: mantem o mapa e os marcadores, tenta de novo no proximo ciclo de 15s.
+  // NENHUM botao de mapa oficial: ele so abria busca de estacoes, nao onibus ao vivo.
   return {veiculos: []};
 }
 
