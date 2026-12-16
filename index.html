@@ -401,8 +401,9 @@ function voltarItinerario(){
   if(_linhaSelNome){ voltarListagemSemLoop(); _abrirSentidoLinha(_linhaSelNome); }
 }
 
-// SEM PROXY, SEM NETLIFY, SEM VERCEL, SEM WORKFLOW:
-// o navegador busca direto nas APIs oficiais. Sem headers extras para nao disparar preflight de CORS.
+// SEM CONTA, SEM NETLIFY, SEM VERCEL, SEM WORKFLOW:
+// 1) tenta direto na API oficial. 2) se o navegador bloquear (CORS), tenta por proxy publico
+// sem conta (allorigins / corsproxy) — o proxy so repassa, nao precisa criar nada.
 async function _buscarVeiculos(){
   var norm = function(lista){
     if(!Array.isArray(lista)) return [];
@@ -416,17 +417,24 @@ async function _buscarVeiculos(){
       return out;
     });
   };
-  var fontes = [
+  var diretas = [
     'https://dados.mobilidade.rio/gps/sppo',
-    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000',
-    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?sistema=sppo&modo=brt&limit=5000'
+    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000'
   ];
+  var fontes = diretas.slice();
+  diretas.forEach(function(u){
+    fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u));
+    fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u));
+  });
   for(var i=0;i<fontes.length;i++){
     try{
       var r = await fetch(fontes[i]);
       if(!r.ok) continue;
-      var j = await r.json();
-      var lista = j.veiculos || j.data || j.resultado || j.vehicles || (Array.isArray(j) ? j : []);
+      var txt = await r.text();
+      if(!txt || txt.length < 10) continue;
+      var j = JSON.parse(txt);
+      var lista = j.veiculos || j.data || j.resultado || j.vehicles || j.contents || (Array.isArray(j) ? j : []);
+      if(typeof lista === 'string'){ try{ lista = JSON.parse(lista); }catch(e){} }
       if(lista && lista.length) return {veiculos: norm(lista)};
     }catch(e){}
   }
