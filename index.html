@@ -405,13 +405,10 @@ function voltarItinerario(){
 // Endereco BRT que a funcao do Netlify usava, agora direto pelas 2 que responderam no teste:
 // allorigins (3) e corsproxy (4). Mais nenhuma fonte.
 async function _buscarVeiculos(){
-  // SO BRT. Sem sppo. Sem Netlify. Sem botao, sem selo "buscando", sem mensagem de bloqueio.
-  // A busca antiga so olhava em j.veiculos / j.data. Se a API manda o onibus aninhado em outro lugar
-  // (properties, geolocalizacao, GeoJSON), ela voltava 0 e o app ficava tentando para sempre.
-  // Este extrator varre o JSON inteiro e pega todo objeto com latitude+longitude em qualquer lugar.
+  // SO BRT. Sem sppo. Sem Netlify. Sem botao, sem selo, sem mensagem de bloqueio.
   var _extrair = function(j){
     var lista = []; var vistos = {};
-    var num = function(v){ var n = Number(v); return isFinite(n) ? n : null; };
+    var num = function(v){ if(v==null) return null; var n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
     var pegaLatLng = function(o){
       if(!o || typeof o !== 'object') return null;
       var lat = o.latitude!=null?o.latitude:(o.lat!=null?o.lat:null);
@@ -423,10 +420,7 @@ async function _buscarVeiculos(){
           else { lat = g.latitude!=null?g.latitude:(g.lat!=null?g.lat:null); lng = g.longitude!=null?g.longitude:(g.lng!=null?g.lng:(g.lon!=null?g.lon:null)); }
         }
       }
-      if(lat==null || lng==null){
-        var c = o.coordinates || o.coordenadas || null;
-        if(Array.isArray(c) && c.length>=2){ lng=c[0]; lat=c[1]; }
-      }
+      if(lat==null || lng==null){ var c = o.coordinates || o.coordenadas || null; if(Array.isArray(c) && c.length>=2){ lng=c[0]; lat=c[1]; } }
       lat = num(lat); lng = num(lng);
       if(lat==null || lng==null) return null;
       if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
@@ -443,12 +437,7 @@ async function _buscarVeiculos(){
       var modo = (x.modo!=null?x.modo:(props && props.modo!=null?props.modo:null));
       if(ll && String(modo||'brt').toLowerCase() === 'brt'){
         var chave = String(ordem) + '|' + ll.latitude + '|' + ll.longitude;
-        if(!vistos[chave]){
-          vistos[chave]=true;
-          var out = Object.assign({}, x); if(props) Object.assign(out, props);
-          out.latitude=ll.latitude; out.longitude=ll.longitude; out.linha=linha; out.servico=linha; out.ordem=ordem; out.id_veiculo=ordem;
-          lista.push(out);
-        }
+        if(!vistos[chave]){ vistos[chave]=true; var out = Object.assign({}, x); if(props) Object.assign(out, props); out.latitude=ll.latitude; out.longitude=ll.longitude; out.linha=linha; out.servico=linha; out.ordem=ordem; out.id_veiculo=ordem; lista.push(out); }
       }
       for(var k in x){ if(k !== 'properties') visita(x[k], prof+1); }
       if(props) visita(props, prof+1);
@@ -459,11 +448,7 @@ async function _buscarVeiculos(){
   var base = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos';
   var urls = [ base + '?modo=brt&limit=5000', base + '?modo=BRT&limit=5000', base + '?sistema=brt&limit=5000', base + '?limit=5000' ];
   var fontes = [];
-  urls.forEach(function(u){
-    fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u));
-    fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u));
-    fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u));
-  });
+  urls.forEach(function(u){ fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)); fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u)); fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u)); });
   var ultimoTexto = '';
   for(var i=0;i<fontes.length;i++){
     try{
@@ -475,18 +460,11 @@ async function _buscarVeiculos(){
       var j = JSON.parse(txt);
       if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ continue; } }
       var lista = _extrair(j);
-      if(lista && lista.length){ var _db=document.getElementById('debugBRT'); if(_db) _db.style.display='none'; return {veiculos: lista}; }
+      if(lista && lista.length){ return {veiculos: lista, _debug: ''}; }
+      ultimoTexto = '0 veiculos legiveis. Resposta: ' + txt.slice(0, 200);
     }catch(e){ ultimoTexto = 'erro: ' + String(e && e.message || e); }
   }
-  // Nao achou onibus em nenhuma fonte: mostra O QUE a API devolveu, numa linha pequena embaixo do mapa.
-  // Some sozinha quando os onibus voltarem. Sem botao, sem selo.
-  var div = document.getElementById('destinoBRT');
-  if(div){
-    var b = document.getElementById('debugBRT');
-    if(!b){ b = document.createElement('div'); b.id='debugBRT'; b.style.cssText='position:absolute;bottom:8px;left:8px;right:8px;z-index:999;background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;font-size:11px;word-break:break-all'; div.style.position='relative'; div.appendChild(b); }
-    b.textContent = 'A API respondeu, mas sem onibus legiveis. Resposta: ' + ultimoTexto; b.style.display='block';
-  }
-  return {veiculos: []};
+  return {veiculos: [], _debug: ultimoTexto};
 }
 
 async function abrirMapaBRT(sentido){
@@ -499,7 +477,7 @@ async function abrirMapaBRT(sentido){
   window._marcadoresBRT = {};
   var div = document.getElementById('destinoBRT');
   if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><style>.popup-mini .leaflet-popup-content-wrapper{padding:2px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:auto!important}.popup-mini .leaflet-popup-content{margin:0;padding:0;font-size:13px;line-height:1.25;white-space:nowrap;text-align:center}.popup-mini .leaflet-popup-tip{width:8px;height:8px}</style>';
-  var _mesmaLinha = function(v){ var l=String(Array.isArray(v)?(v[1]||v[2]||''):((v.linha||v.servico||v.route_id||v.codigo||v.id_linha||''))); return l===codigo || l.split(' ')[0]===codigo; };
+  var _mesmaLinha = function(v){ var l=String(Array.isArray(v)?(v[1]||v[2]||''):((v.linha||v.servico||v.route_id||v.codigo||v.id_linha||''))).trim(); if(!l) return false; if(l===codigo) return true; if(l.split(' ')[0]===codigo) return true; var dL=l.replace(/\D/g,''); var dC=String(codigo).replace(/\D/g,''); if(dL && dC && dL===dC) return true; return false; };
   var _iconeBus = function(){ return L.divIcon({className:'', html:'<div style="width:33px;height:33px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:23px;height:23px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[33,33], iconAnchor:[17,17]}); };
   var _popupBus = function(pref){ return '<span style="font-size:13px;line-height:1.25">'+pref+'</span>'; };
   var _prefixoVeiculo=function(nv){
@@ -520,7 +498,7 @@ async function abrirMapaBRT(sentido){
     return m3 ? m3[1] : '';
   };
   var _colocarVeiculo = function(map, nv){
-    var _lat=Array.isArray(nv)?nv[4]:(nv.latitude||nv.lat); var _lng=Array.isArray(nv)?nv[3]:(nv.longitude||nv.lng||nv.lon);
+    var _num=function(v){ if(v==null) return null; var n=Number(String(v).replace(',','.')); return isFinite(n)?n:null; }; var _lat=Array.isArray(nv)?_num(nv[4]):_num(nv.latitude!=null?nv.latitude:nv.lat); var _lng=Array.isArray(nv)?_num(nv[3]):_num(nv.longitude!=null?nv.longitude:(nv.lng!=null?nv.lng:nv.lon));
     var _pref=_prefixoVeiculo(nv);
     if(!_lat || !_lng) return null;
     if(_pref && window._marcadoresBRT[_pref]){
@@ -570,8 +548,13 @@ async function abrirMapaBRT(sentido){
       }catch(e){}
       try{
         var j = await _buscarVeiculos();
-        var veic = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]).filter(_mesmaLinha);
+        var _todos = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]);
+        var veic = _todos.filter(_mesmaLinha);
         veic.forEach(function(v){ _colocarVeiculo(map, v); });
+        var _ex = _todos.slice(0,3).map(function(v){ return String(v.servico!=null?v.servico:(v.linha!=null?v.linha:'')); }).join(' | ');
+        var _dbg = document.getElementById('debugBRT');
+        if(!_dbg){ _dbg = document.createElement('div'); _dbg.id='debugBRT'; _dbg.style.cssText='position:absolute;bottom:8px;left:8px;right:8px;z-index:999;background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;font-size:11px;word-break:break-all'; var _dv=document.getElementById('destinoBRT'); if(_dv){ _dv.style.position='relative'; _dv.appendChild(_dbg); } }
+        if(_dbg){ _dbg.textContent = 'API: ' + _todos.length + ' onibus | linha buscada: ' + codigo + ' | filtrados: ' + veic.length + ' | servicos que vieram: ' + (_ex||'(nenhum)') + (j._debug ? ' | ' + j._debug : ''); _dbg.style.display='block'; }
       }catch(e){}
     })();
   });
