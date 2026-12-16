@@ -401,9 +401,18 @@ function voltarItinerario(){
   if(_linhaSelNome){ voltarListagemSemLoop(); _abrirSentidoLinha(_linhaSelNome); }
 }
 
-// SEM CONTA, SEM NETLIFY, SEM VERCEL, SEM WORKFLOW:
-// 1) tenta direto na API oficial. 2) se o navegador bloquear (CORS), tenta por proxy publico
-// sem conta (allorigins / corsproxy) — o proxy so repassa, nao precisa criar nada.
+// SO BRT. Sem sppo (esta fora do ar). Sem Netlify (conta derrubada).
+// Endereco BRT que a funcao do Netlify usava, agora direto pelas 2 que responderam no teste:
+// allorigins (3) e corsproxy (4). Mais nenhuma fonte.
+var _tentativasSemVeiculo = 0;
+function _mostrarFallbackMapa(){
+  var div = document.getElementById('destinoBRT'); if(!div) return;
+  div.innerHTML = '<div style="padding:16px;text-align:center;font-family:system-ui,sans-serif">'
+    + '<p style="font-size:15px;font-weight:700">A API oficial bloqueou todas as formas de leitura.</p>'
+    + '<p style="font-size:14px">Toque abaixo para ver os onibus no mapa oficial:</p>'
+    + '<a href="https://www.google.com/maps/search/BRT+Rio+de+Janeiro/@-22.9068,-43.1729,12z/data=!5m1!1e2" target="_blank" rel="noopener" style="display:inline-block;margin:8px;padding:12px 20px;background:#0094DA;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">Abrir mapa oficial</a>'
+    + '<p style="font-size:13px;color:#666">Depois volte com a seta e tente a linha de novo.</p></div>';
+}
 async function _buscarVeiculos(){
   var norm = function(lista){
     if(!Array.isArray(lista)) return [];
@@ -417,15 +426,12 @@ async function _buscarVeiculos(){
       return out;
     });
   };
-  var diretas = [
-    'https://dados.mobilidade.rio/gps/sppo',
-    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000'
+  // UNICO endereco: BRT. Sem sppo.
+  var brt = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000';
+  var fontes = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(brt),
+    'https://corsproxy.io/?url=' + encodeURIComponent(brt)
   ];
-  var fontes = diretas.slice();
-  diretas.forEach(function(u){
-    fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u));
-    fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u));
-  });
   for(var i=0;i<fontes.length;i++){
     try{
       var r = await fetch(fontes[i]);
@@ -435,9 +441,11 @@ async function _buscarVeiculos(){
       var j = JSON.parse(txt);
       var lista = j.veiculos || j.data || j.resultado || j.vehicles || j.contents || (Array.isArray(j) ? j : []);
       if(typeof lista === 'string'){ try{ lista = JSON.parse(lista); }catch(e){} }
-      if(lista && lista.length) return {veiculos: norm(lista)};
+      if(lista && lista.length){ _tentativasSemVeiculo = 0; return {veiculos: norm(lista)}; }
     }catch(e){}
   }
+  _tentativasSemVeiculo++;
+  if(_tentativasSemVeiculo >= 2) _mostrarFallbackMapa();
   return {veiculos: []};
 }
 
@@ -457,13 +465,17 @@ async function abrirMapaBRT(sentido){
   var _prefixoVeiculo=function(nv){
     var txt='';
     try{ txt=JSON.stringify(nv)||''; }catch(e){ txt=String(nv); }
+    /* 1) procura LETRA + NUMEROS em qualquer parte do objeto (qualquer nome de campo) */
     var m=txt.match(/"[^"]*"\s*:\s*"([A-Za-z]{1,3}\d{3,6})"/);
     if(m) return m[1].toUpperCase();
+    /* 2) valores soltos no formato array: ["C12345", ...] */
     var m2=txt.match(/"([A-Za-z]{1,3}\d{3,6})"/);
     if(m2) return m2[1].toUpperCase();
+    /* 3) letra e numero em campos separados: {"letra":"C","ordem":"12345"} */
     var ml=txt.match(/"[A-Za-z]*letra[A-Za-z]*"\s*:\s*"([A-Za-z])"/i);
     var mn=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
     if(ml && mn) return ml[1].toUpperCase()+mn[1];
+    /* 4) so numero: devolve o numero (a API nao mandou letra nenhuma) */
     var m3=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
     return m3 ? m3[1] : '';
   };
