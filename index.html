@@ -400,6 +400,39 @@ function voltarItinerario(){
   if(modal && modal.style.display==='flex'){ modal.style.display='none'; return; }
   if(_linhaSelNome){ voltarListagemSemLoop(); _abrirSentidoLinha(_linhaSelNome); }
 }
+
+// SEM PROXY, SEM NETLIFY, SEM VERCEL, SEM WORKFLOW:
+// o navegador busca direto nas APIs oficiais. Sem headers extras para nao disparar preflight de CORS.
+async function _buscarVeiculos(){
+  var norm = function(lista){
+    if(!Array.isArray(lista)) return [];
+    return lista.map(function(v){
+      if(Array.isArray(v)) return {ordem:v[0], linha:v[1], longitude:v[2], latitude:v[3]};
+      var ordem = (v.ordem!=null?v.ordem:(v.id_veiculo!=null?v.id_veiculo:(v.codigo_veiculo!=null?v.codigo_veiculo:(v.id!=null?v.id:''))));
+      var linha = (v.linha!=null?v.linha:(v.servico!=null?v.servico:(v.route_id!=null?v.route_id:(v.codigo!=null?v.codigo:''))));
+      var out = Object.assign({}, v);
+      out.ordem=ordem; out.id_veiculo=ordem; out.linha=linha; out.servico=linha;
+      out.latitude=(v.latitude!=null?v.latitude:v.lat); out.longitude=(v.longitude!=null?v.longitude:(v.lng!=null?v.lng:v.lon));
+      return out;
+    });
+  };
+  var fontes = [
+    'https://dados.mobilidade.rio/gps/sppo',
+    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000',
+    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?sistema=sppo&modo=brt&limit=5000'
+  ];
+  for(var i=0;i<fontes.length;i++){
+    try{
+      var r = await fetch(fontes[i]);
+      if(!r.ok) continue;
+      var j = await r.json();
+      var lista = j.veiculos || j.data || j.resultado || j.vehicles || (Array.isArray(j) ? j : []);
+      if(lista && lista.length) return {veiculos: norm(lista)};
+    }catch(e){}
+  }
+  return {veiculos: []};
+}
+
 async function abrirMapaBRT(sentido){
   var _m0=document.getElementById('modal'); if(_m0) _m0.style.display='none';
   if(typeof mostrar==='function') mostrar('tela6');
@@ -416,17 +449,13 @@ async function abrirMapaBRT(sentido){
   var _prefixoVeiculo=function(nv){
     var txt='';
     try{ txt=JSON.stringify(nv)||''; }catch(e){ txt=String(nv); }
-    /* 1) procura LETRA + NUMEROS em qualquer parte do objeto (qualquer nome de campo) */
     var m=txt.match(/"[^"]*"\s*:\s*"([A-Za-z]{1,3}\d{3,6})"/);
     if(m) return m[1].toUpperCase();
-    /* 2) valores soltos no formato array: ["C12345", ...] */
     var m2=txt.match(/"([A-Za-z]{1,3}\d{3,6})"/);
     if(m2) return m2[1].toUpperCase();
-    /* 3) letra e numero em campos separados: {"letra":"C","ordem":"12345"} */
     var ml=txt.match(/"[A-Za-z]*letra[A-Za-z]*"\s*:\s*"([A-Za-z])"/i);
     var mn=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
     if(ml && mn) return ml[1].toUpperCase()+mn[1];
-    /* 4) so numero: devolve o numero (a API nao mandou letra nenhuma) */
     var m3=txt.match(/"[^"]*"\s*:\s*"?(\d{3,6})"?/);
     return m3 ? m3[1] : '';
   };
@@ -455,7 +484,7 @@ async function abrirMapaBRT(sentido){
     window._intervalBRT = setInterval(async function(){
       if(!document.getElementById('tela6').classList.contains('ativa')) return;
       try{
-        var rr=await fetch('/.netlify/functions/veiculos'); var jj=await rr.json();
+        var jj=await _buscarVeiculos();
         var vv=(jj.veiculos||jj.resultado||jj.data||jj.vehicles||jj||[]).filter(_mesmaLinha);
         var vistos={};
         vv.forEach(function(nv){ var mk=_colocarVeiculo(map, nv); if(mk){ var k=_prefixoVeiculo(nv); vistos[k]=true; } });
@@ -476,7 +505,7 @@ async function abrirMapaBRT(sentido){
         var shapes = _csv2(shapesTxt2).filter(function(s){ return String(s.shape_id||'').trim()===String(shapeId||'').trim(); }).sort(function(a,b){ return Number(a.shape_pt_sequence)-Number(b.shape_pt_sequence); });
         var pts = shapes.filter(function(s){ return s.shape_pt_lat && s.shape_pt_lon; }).map(function(s){ return [Number(s.shape_pt_lat), Number(s.shape_pt_lon)]; });
         if(pts.length){ L.polyline(pts,{color:'#FFC107',weight:6,opacity:0.95}).addTo(map); map.fitBounds(pts); }
-        var r = await fetch('/.netlify/functions/veiculos'); var j = await r.json();
+        var j = await _buscarVeiculos();
         var veic = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]).filter(_mesmaLinha);
         veic.forEach(function(v){ _colocarVeiculo(map, v); });
       }catch(e){}
