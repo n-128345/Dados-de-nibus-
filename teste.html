@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste API BRT</title>
+<style>body{font-family:system-ui,sans-serif;padding:14px;background:#fff;color:#111}h1{font-size:19px}button{padding:12px 18px;font-size:16px;background:#0094DA;color:#fff;border:0;border-radius:8px}pre{white-space:pre-wrap;word-break:break-all;background:#f2f2f2;padding:10px;border-radius:8px;font-size:13px}.ok{color:#0a7}.erro{color:#c00}</style></head>
+<body><h1>Teste API BRT</h1><p>Toque em Testar e espere. Me manda print desta tela.</p><button onclick="testar()">Testar</button><div id="saida"></div>
+<script>
+async function testar(){
+  var out=document.getElementById('saida'); out.innerHTML='Testando... aguarde até 30s';
+  var urls=[
+    'https://dados.mobilidade.rio/gps/sppo',
+    'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000',
+    'https://api.allorigins.win/raw?url='+encodeURIComponent('https://dados.mobilidade.rio/gps/sppo'),
+    'https://corsproxy.io/?url='+encodeURIComponent('https://dados.mobilidade.rio/gps/sppo')
+  ];
+  var html='';
+  for(var i=0;i<urls.length;i++){
+    var t0=Date.now();
+    try{
+      var r=await fetch(urls[i]);
+      var txt=await r.text();
+      var j=null; try{ j=JSON.parse(txt); }catch(e){}
+      var lista=j ? (j.veiculos||j.data||j.resultado||j.vehicles||(Array.isArray(j)?j:[])) : [];
+      var primeiro=lista && lista[0] ? JSON.stringify(lista[0]).slice(0,300) : '(vazio)';
+      html+='<h3 class="ok">'+(i+1)+'. OK — status '+r.status+' — '+(Date.now()-t0)+'ms — itens: '+(lista?lista.length:'?')+'</h3><pre>'+urls[i]+'\nPrimeiro: '+primeiro+'</pre>';
+    }catch(e){
+      html+='<h3 class="erro">'+(i+1)+'. FALHOU — '+(Date.now()-t0)+'ms</h3><pre>'+urls[i]+'\nErro: '+e.message+'</pre>';
+    }
+    out.innerHTML=html;
+  }
+  html+='<p><b>Fim.</b> Se todas falharam, a saída é o Worker/Apps Script abaixo. Se alguma deu OK com itens, o problema é outro e me manda o print.</p>';
+  out.innerHTML=html;
+}
+</script></body></html>
