@@ -404,8 +404,12 @@ function voltarItinerario(){
 // SO BRT. Sem sppo (esta fora do ar). Sem Netlify (conta derrubada).
 // Endereco BRT que a funcao do Netlify usava, agora direto pelas 2 que responderam no teste:
 // allorigins (3) e corsproxy (4). Mais nenhuma fonte.
+function _mostraBarraBRT(texto){}
 async function _buscarVeiculos(){
   // SO BRT. Sem sppo. Sem Netlify. Sem botao, sem selo, sem mensagem de bloqueio.
+  // A barra de diagnostico aparece NA HORA (fixa no rodape da tela, nao dentro do mapa),
+  // e cada fonte tem 8s de limite — antes o app ficava minutos esperando proxy lento e a linha nunca aparecia.
+  _mostraBarraBRT('Buscando onibus BRT...');
   var _extrair = function(j){
     var lista = []; var vistos = {};
     var num = function(v){ if(v==null) return null; var n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
@@ -445,26 +449,39 @@ async function _buscarVeiculos(){
     visita(j, 0);
     return lista;
   };
-  var base = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos';
-  var urls = [ base + '?modo=brt&limit=5000', base + '?modo=BRT&limit=5000', base + '?sistema=brt&limit=5000', base + '?limit=5000' ];
-  var fontes = [];
-  urls.forEach(function(u){ fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)); fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u)); fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u)); });
+  var urlDados = 'https://dados.mobilidade.rio/gps/brt';
+  var urlBRT = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000';
+  // Fonte oficial dados.mobilidade.rio primeiro, direto; depois proxies; depois ITS.
+  var fontes = [
+    {nome: 'dados-direto', url: urlDados},
+    {nome: 'dados-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlDados) + '&_t=' + Date.now()},
+    {nome: 'dados-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlDados) + '&_t=' + Date.now()},
+    {nome: 'its-direto', url: urlBRT},
+    {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT) + '&_t=' + Date.now()},
+    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT) + '&_t=' + Date.now()}
+  ];
+  var resumo = [];
   var ultimoTexto = '';
   for(var i=0;i<fontes.length;i++){
+    _mostraBarraBRT('Buscando onibus BRT... tentando: ' + fontes[i].nome + ' (' + (i+1) + '/' + fontes.length + ')');
     try{
-      var r = await fetch(fontes[i]);
-      if(!r.ok){ ultimoTexto = 'HTTP ' + r.status; continue; }
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = null;
+      if(ctrl) timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 7000);
+      var r = await fetch(fontes[i].url, ctrl ? {signal: ctrl.signal, cache:'no-store'} : {cache:'no-store'});
+      if(timer) clearTimeout(timer);
+      if(!r.ok){ resumo.push(fontes[i].nome + ': HTTP ' + r.status); continue; }
       var txt = await r.text();
-      if(!txt || txt.length < 10){ ultimoTexto = 'resposta vazia'; continue; }
-      ultimoTexto = txt.slice(0, 300);
+      if(!txt || txt.length < 10){ resumo.push(fontes[i].nome + ': vazia'); continue; }
+      ultimoTexto = txt.slice(0, 200);
       var j = JSON.parse(txt);
-      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ continue; } }
+      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ resumo.push(fontes[i].nome + ': contents invalido'); continue; } }
       var lista = _extrair(j);
-      if(lista && lista.length){ return {veiculos: lista, _debug: ''}; }
-      ultimoTexto = '0 veiculos legiveis. Resposta: ' + txt.slice(0, 200);
-    }catch(e){ ultimoTexto = 'erro: ' + String(e && e.message || e); }
+      resumo.push(fontes[i].nome + ': ' + lista.length + ' onibus');
+      if(lista && lista.length){ return {veiculos: lista, _debug: resumo.join(' | ')}; }
+    }catch(e){ resumo.push(fontes[i].nome + ': erro/tempo'); ultimoTexto = 'erro: ' + String(e && e.message || e); }
   }
-  return {veiculos: [], _debug: ultimoTexto};
+  return {veiculos: [], _debug: resumo.join(' | ') + ' || Resposta: ' + ultimoTexto};
 }
 
 async function abrirMapaBRT(sentido){
@@ -472,7 +489,7 @@ async function abrirMapaBRT(sentido){
   if(typeof mostrar==='function') mostrar('tela6');
   var _tit=document.getElementById('tituloLinha'); if(_tit) _tit.textContent='Itinerário';
   var codigo = _codigoLinha(_linhaSelNome);
-  if(window._intervalBRT){ clearInterval(window._intervalBRT); clearTimeout(window._intervalBRT); }
+  if(window._intervalBRT) clearInterval(window._intervalBRT);
   if(window._mapBRT){ try{ window._mapBRT.remove(); }catch(e){} window._mapBRT=null; }
   window._marcadoresBRT = {};
   var div = document.getElementById('destinoBRT');
@@ -519,21 +536,18 @@ async function abrirMapaBRT(sentido){
   loadLeaf(function(){
     var map = L.map('mapaBRT').setView([-22.9, -43.4], 12); window._mapBRT = map;
     L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{maxZoom:19,attribution:'Google'}).addTo(map);
-    var _atualizarBRT = async function(){
-      if(!document.getElementById('tela6').classList.contains('ativa')){ window._intervalBRT = setTimeout(_atualizarBRT, 15000); return; }
+    window._intervalBRT = setInterval(async function(){
+      if(!document.getElementById('tela6').classList.contains('ativa')) return;
       try{
         var jj=await _buscarVeiculos();
         var vv=(jj.veiculos||jj.resultado||jj.data||jj.vehicles||jj||[]).filter(_mesmaLinha);
         if(vv.length){
-          window._temOnibusBRT = true;
           var vistos={};
           vv.forEach(function(nv){ var mk=_colocarVeiculo(map, nv); if(mk){ var k=_prefixoVeiculo(nv); vistos[k]=true; } });
           Object.keys(window._marcadoresBRT).forEach(function(k){ if(!vistos[k]){ map.removeLayer(window._marcadoresBRT[k]); delete window._marcadoresBRT[k]; } });
         }
       }catch(e){}
-      window._intervalBRT = setTimeout(_atualizarBRT, window._temOnibusBRT ? 15000 : 5000);
-    };
-    window._intervalBRT = setTimeout(_atualizarBRT, 5000);
+    }, 15000);
     (async function(){
       try{
         var routesTxt = await (await fetch('routes.txt')).text();
@@ -554,6 +568,8 @@ async function abrirMapaBRT(sentido){
         var _todos = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]);
         var veic = _todos.filter(_mesmaLinha);
         veic.forEach(function(v){ _colocarVeiculo(map, v); });
+        var _ex = _todos.slice(0,3).map(function(v){ return String(v.servico!=null?v.servico:(v.linha!=null?v.linha:'')); }).join(' | ');
+        _mostraBarraBRT('API: ' + _todos.length + ' onibus | linha: ' + codigo + ' | filtrados: ' + veic.length + ' | servicos: ' + (_ex||'(nenhum)') + ' | ' + (j._debug||''));
       }catch(e){}
     })();
   });
