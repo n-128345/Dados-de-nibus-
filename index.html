@@ -568,12 +568,14 @@ async function abrirMapaBRT(sentido){
         if(pts.length){ L.polyline(pts,{color:'#FFC107',weight:6,opacity:0.95}).addTo(map); map.fitBounds(pts); }
       }catch(e){}
       try{
-        var j = await _buscarVeiculos();
-        var _todos = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]);
-        var veic = _todos.filter(_mesmaLinha);
-        veic.forEach(function(v){ _colocarVeiculo(map, v); });
-        var _ex = _todos.slice(0,3).map(function(v){ return String(v.servico!=null?v.servico:(v.linha!=null?v.linha:'')); }).join(' | ');
-        _mostraBarraBRT('API: ' + _todos.length + ' onibus | linha: ' + codigo + ' | filtrados: ' + veic.length + ' | servicos: ' + (_ex||'(nenhum)') + ' | ' + (j._debug||''));
+        for(var _tent=0; _tent<12; _tent++){
+          var j = await _buscarVeiculos();
+          var _todos = (j.veiculos||j.resultado||j.data||j.vehicles||j||[]);
+          var veic = _todos.filter(_mesmaLinha);
+          if(veic.length){ veic.forEach(function(v){ _colocarVeiculo(map, v); }); break; }
+          if(!document.getElementById('tela6').classList.contains('ativa')) break;
+          await new Promise(function(r){ setTimeout(r, 5000); });
+        }
       }catch(e){}
     })();
   });
