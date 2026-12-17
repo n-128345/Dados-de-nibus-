@@ -449,8 +449,8 @@ async function _buscarVeiculos(){
     visita(j, 0);
     return lista;
   };
-  var urlDados = 'https://dados.mobilidade.rio/gps/brt';
-  var urlBRT = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000';
+  var urlDados = 'https://dados.mobilidade.rio/gps/brt?_t=' + Date.now();
+  var urlBRT = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000&_t=' + Date.now();
   // Fonte oficial dados.mobilidade.rio primeiro, direto; depois proxies; depois ITS.
   var fontes = [
     {nome: 'dados-direto', url: urlDados},
