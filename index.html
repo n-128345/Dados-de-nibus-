@@ -454,11 +454,11 @@ async function _buscarVeiculos(){
   // Fonte oficial dados.mobilidade.rio primeiro, direto; depois proxies; depois ITS.
   var fontes = [
     {nome: 'dados-direto', url: urlDados},
-    {nome: 'dados-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlDados) + '&_t=' + Date.now()},
-    {nome: 'dados-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlDados) + '&_t=' + Date.now()},
+    {nome: 'dados-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlDados)},
+    {nome: 'dados-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlDados)},
     {nome: 'its-direto', url: urlBRT},
-    {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT) + '&_t=' + Date.now()},
-    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT) + '&_t=' + Date.now()}
+    {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT)},
+    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT)}
   ];
   var resumo = [];
   var ultimoTexto = '';
@@ -468,7 +468,7 @@ async function _buscarVeiculos(){
       var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       var timer = null;
       if(ctrl) timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 7000);
-      var r = await fetch(fontes[i].url, ctrl ? {signal: ctrl.signal, cache:'no-store'} : {cache:'no-store'});
+      var r = await fetch(fontes[i].url, ctrl ? {signal: ctrl.signal} : {});
       if(timer) clearTimeout(timer);
       if(!r.ok){ resumo.push(fontes[i].nome + ': HTTP ' + r.status); continue; }
       var txt = await r.text();
