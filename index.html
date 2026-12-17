@@ -404,8 +404,22 @@ function voltarItinerario(){
 // SO BRT. Sem sppo (esta fora do ar). Sem Netlify (conta derrubada).
 // Endereco BRT que a funcao do Netlify usava, agora direto pelas 2 que responderam no teste:
 // allorigins (3) e corsproxy (4). Mais nenhuma fonte.
+var _barraDebugBRT = null;
+function _mostraBarraBRT(texto){
+  if(!_barraDebugBRT){
+    _barraDebugBRT = document.createElement('div');
+    _barraDebugBRT.id = 'debugBRT';
+    _barraDebugBRT.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:999999;background:rgba(255,255,255,.95);padding:8px 10px;border-radius:10px;font-size:12px;word-break:break-all;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+    document.body.appendChild(_barraDebugBRT);
+  }
+  _barraDebugBRT.textContent = texto;
+  _barraDebugBRT.style.display = 'block';
+}
 async function _buscarVeiculos(){
   // SO BRT. Sem sppo. Sem Netlify. Sem botao, sem selo, sem mensagem de bloqueio.
+  // A barra de diagnostico aparece NA HORA (fixa no rodape da tela, nao dentro do mapa),
+  // e cada fonte tem 8s de limite — antes o app ficava minutos esperando proxy lento e a linha nunca aparecia.
+  _mostraBarraBRT('Buscando onibus BRT...');
   var _extrair = function(j){
     var lista = []; var vistos = {};
     var num = function(v){ if(v==null) return null; var n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
@@ -445,26 +459,39 @@ async function _buscarVeiculos(){
     visita(j, 0);
     return lista;
   };
-  var base = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos';
-  var urls = [ base + '?modo=brt&limit=5000', base + '?modo=BRT&limit=5000', base + '?sistema=brt&limit=5000', base + '?limit=5000' ];
-  var fontes = [];
-  urls.forEach(function(u){ fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)); fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u)); fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u)); });
+  var urlDados = 'https://dados.mobilidade.rio/gps/brt';
+  var urlBRT = 'https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000';
+  // Fonte oficial dados.mobilidade.rio primeiro, direto; depois proxies; depois ITS.
+  var fontes = [
+    {nome: 'dados-direto', url: urlDados},
+    {nome: 'dados-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlDados)},
+    {nome: 'dados-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlDados)},
+    {nome: 'its-direto', url: urlBRT},
+    {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT)},
+    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT)}
+  ];
+  var resumo = [];
   var ultimoTexto = '';
   for(var i=0;i<fontes.length;i++){
+    _mostraBarraBRT('Buscando onibus BRT... tentando: ' + fontes[i].nome + ' (' + (i+1) + '/' + fontes.length + ')');
     try{
-      var r = await fetch(fontes[i]);
-      if(!r.ok){ ultimoTexto = 'HTTP ' + r.status; continue; }
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = null;
+      if(ctrl) timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 7000);
+      var r = await fetch(fontes[i].url, ctrl ? {signal: ctrl.signal} : {});
+      if(timer) clearTimeout(timer);
+      if(!r.ok){ resumo.push(fontes[i].nome + ': HTTP ' + r.status); continue; }
       var txt = await r.text();
-      if(!txt || txt.length < 10){ ultimoTexto = 'resposta vazia'; continue; }
-      ultimoTexto = txt.slice(0, 300);
+      if(!txt || txt.length < 10){ resumo.push(fontes[i].nome + ': vazia'); continue; }
+      ultimoTexto = txt.slice(0, 200);
       var j = JSON.parse(txt);
-      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ continue; } }
+      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ resumo.push(fontes[i].nome + ': contents invalido'); continue; } }
       var lista = _extrair(j);
-      if(lista && lista.length){ return {veiculos: lista, _debug: ''}; }
-      ultimoTexto = '0 veiculos legiveis. Resposta: ' + txt.slice(0, 200);
-    }catch(e){ ultimoTexto = 'erro: ' + String(e && e.message || e); }
+      resumo.push(fontes[i].nome + ': ' + lista.length + ' onibus');
+      if(lista && lista.length){ return {veiculos: lista, _debug: resumo.join(' | ')}; }
+    }catch(e){ resumo.push(fontes[i].nome + ': erro/tempo'); ultimoTexto = 'erro: ' + String(e && e.message || e); }
   }
-  return {veiculos: [], _debug: ultimoTexto};
+  return {veiculos: [], _debug: resumo.join(' | ') + ' || Resposta: ' + ultimoTexto};
 }
 
 async function abrirMapaBRT(sentido){
@@ -552,9 +579,7 @@ async function abrirMapaBRT(sentido){
         var veic = _todos.filter(_mesmaLinha);
         veic.forEach(function(v){ _colocarVeiculo(map, v); });
         var _ex = _todos.slice(0,3).map(function(v){ return String(v.servico!=null?v.servico:(v.linha!=null?v.linha:'')); }).join(' | ');
-        var _dbg = document.getElementById('debugBRT');
-        if(!_dbg){ _dbg = document.createElement('div'); _dbg.id='debugBRT'; _dbg.style.cssText='position:absolute;bottom:8px;left:8px;right:8px;z-index:999;background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;font-size:11px;word-break:break-all'; var _dv=document.getElementById('destinoBRT'); if(_dv){ _dv.style.position='relative'; _dv.appendChild(_dbg); } }
-        if(_dbg){ _dbg.textContent = 'API: ' + _todos.length + ' onibus | linha buscada: ' + codigo + ' | filtrados: ' + veic.length + ' | servicos que vieram: ' + (_ex||'(nenhum)') + (j._debug ? ' | ' + j._debug : ''); _dbg.style.display='block'; }
+        _mostraBarraBRT('API: ' + _todos.length + ' onibus | linha: ' + codigo + ' | filtrados: ' + veic.length + ' | servicos: ' + (_ex||'(nenhum)') + ' | ' + (j._debug||''));
       }catch(e){}
     })();
   });
