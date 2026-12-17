@@ -458,7 +458,11 @@ async function _buscarVeiculos(){
     {nome: 'dados-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlDados)},
     {nome: 'its-direto', url: urlBRT},
     {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT)},
-    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT)}
+    {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT)},
+    {nome: 'dados-codetabs', url: 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(urlDados)},
+    {nome: 'dados-corslol', url: 'https://api.cors.lol/?url=' + encodeURIComponent(urlDados)},
+    {nome: 'dados-corsfix', url: 'https://proxy.corsfix.com/?' + urlDados},
+    {nome: 'dados-corseu', url: 'https://cors.eu.org/' + urlDados}
   ];
   var _tentar = async function(fonte){
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
