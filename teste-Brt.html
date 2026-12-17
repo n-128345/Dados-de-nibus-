@@ -1,26 +1,29 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste BRT</title></head>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste BRT 2</title></head>
 <body style="font-family:sans-serif;padding:16px;font-size:16px">
-<h2>Teste BRT</h2><div id="r">testando...</div>
+<h2>Teste BRT 2</h2><div id="r">testando...</div>
 <script>
+var D='https://dados.mobilidade.rio/gps/brt';
 var alvos=[
- ['dados-direto','https://dados.mobilidade.rio/gps/brt'],
- ['dados-allorigins','https://api.allorigins.win/raw?url='+encodeURIComponent('https://dados.mobilidade.rio/gps/brt')],
- ['dados-corsproxy','https://corsproxy.io/?url='+encodeURIComponent('https://dados.mobilidade.rio/gps/brt')],
- ['dados-codetabs','https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent('https://dados.mobilidade.rio/gps/brt')],
- ['dados-corslol','https://api.cors.lol/?url='+encodeURIComponent('https://dados.mobilidade.rio/gps/brt')],
- ['its-direto','https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000'],
- ['its-allorigins','https://api.allorigins.win/raw?url='+encodeURIComponent('https://its.mobilidade.rio/v1/geolocalizacao/veiculos?modo=brt&limit=5000')]
+ ['allorigins-25s','https://api.allorigins.win/raw?url='+encodeURIComponent(D),25000],
+ ['allorigins-get','https://api.allorigins.win/get?url='+encodeURIComponent(D),25000],
+ ['corsfix','https://proxy.corsfix.com/?'+D,15000],
+ ['corseu','https://cors.eu.org/'+D,15000],
+ ['corssh','https://proxy.cors.sh/'+D,15000],
+ ['corsworkers','https://test.cors.workers.dev/?'+D,15000],
+ ['corsproxy-org','https://corsproxy.org/?'+encodeURIComponent(D),15000],
+ ['whateverorigin','https://www.whateverorigin.org/get?url='+encodeURIComponent(D),15000]
 ];
 (async function(){
  var out=[];
  for(var i=0;i<alvos.length;i++){
    document.getElementById('r').innerHTML=out.join('<br>')+'<br>tentando '+alvos[i][0]+'...';
+   var t0=Date.now();
    try{
-     var c=new AbortController(); setTimeout(function(){c.abort()},10000);
+     var c=new AbortController(); setTimeout(function(){c.abort()},alvos[i][2]);
      var resp=await fetch(alvos[i][1],{signal:c.signal});
      var txt=await resp.text();
-     out.push('<b>'+alvos[i][0]+'</b>: HTTP '+resp.status+' | '+txt.length+' caracteres | '+txt.slice(0,180).replace(/</g,'&lt;'));
-   }catch(e){ out.push('<b>'+alvos[i][0]+'</b>: ERRO '+e.message); }
+     out.push('<b>'+alvos[i][0]+'</b>: HTTP '+resp.status+' | '+Math.round((Date.now()-t0)/1000)+'s | '+txt.length+' caracteres | '+txt.slice(0,180).replace(/</g,'&lt;'));
+   }catch(e){ out.push('<b>'+alvos[i][0]+'</b>: ERRO '+Math.round((Date.now()-t0)/1000)+'s '+e.message); }
    document.getElementById('r').innerHTML=out.join('<br><br>');
  }
  out.push('<b>FIM</b>'); document.getElementById('r').innerHTML=out.join('<br><br>');
