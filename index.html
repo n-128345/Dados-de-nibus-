@@ -460,28 +460,32 @@ async function _buscarVeiculos(){
     {nome: 'its-allorigins', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(urlBRT)},
     {nome: 'its-corsproxy', url: 'https://corsproxy.io/?url=' + encodeURIComponent(urlBRT)}
   ];
-  var resumo = [];
-  var ultimoTexto = '';
-  for(var i=0;i<fontes.length;i++){
-    _mostraBarraBRT('Buscando onibus BRT... tentando: ' + fontes[i].nome + ' (' + (i+1) + '/' + fontes.length + ')');
+  var _tentar = async function(fonte){
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 10000) : null;
     try{
-      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timer = null;
-      if(ctrl) timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 7000);
-      var r = await fetch(fontes[i].url, ctrl ? {signal: ctrl.signal} : {});
-      if(timer) clearTimeout(timer);
-      if(!r.ok){ resumo.push(fontes[i].nome + ': HTTP ' + r.status); continue; }
+      var r = await fetch(fonte.url, ctrl ? {signal:ctrl.signal} : {});
+      if(!r.ok) return null;
       var txt = await r.text();
-      if(!txt || txt.length < 10){ resumo.push(fontes[i].nome + ': vazia'); continue; }
-      ultimoTexto = txt.slice(0, 200);
+      if(!txt || txt.length < 10) return null;
       var j = JSON.parse(txt);
-      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ resumo.push(fontes[i].nome + ': contents invalido'); continue; } }
+      if(j && typeof j.contents === 'string') j = JSON.parse(j.contents);
       var lista = _extrair(j);
-      resumo.push(fontes[i].nome + ': ' + lista.length + ' onibus');
-      if(lista && lista.length){ return {veiculos: lista, _debug: resumo.join(' | ')}; }
-    }catch(e){ resumo.push(fontes[i].nome + ': erro/tempo'); ultimoTexto = 'erro: ' + String(e && e.message || e); }
-  }
-  return {veiculos: [], _debug: resumo.join(' | ') + ' || Resposta: ' + ultimoTexto};
+      return (lista && lista.length) ? lista : null;
+    }catch(e){ return null; }
+    finally{ if(timer) clearTimeout(timer); }
+  };
+  var lista = await new Promise(function(resolve){
+    var restantes = fontes.length, feito = false;
+    fontes.forEach(function(fonte){
+      _tentar(fonte).then(function(l){
+        if(feito) return;
+        if(l && l.length){ feito = true; resolve(l); return; }
+        if(--restantes === 0) resolve(null);
+      });
+    });
+  });
+  return {veiculos: lista || [], _debug: ''};
 }
 
 async function abrirMapaBRT(sentido){
@@ -494,7 +498,7 @@ async function abrirMapaBRT(sentido){
   window._marcadoresBRT = {};
   var div = document.getElementById('destinoBRT');
   if(div) div.innerHTML = '<div id="mapaBRT" style="width:100%;height:100%;min-height:70vh;flex:1;border-radius:0;overflow:hidden"></div><style>.popup-mini .leaflet-popup-content-wrapper{padding:2px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:auto!important}.popup-mini .leaflet-popup-content{margin:0;padding:0;font-size:13px;line-height:1.25;white-space:nowrap;text-align:center}.popup-mini .leaflet-popup-tip{width:8px;height:8px}</style>';
-  var _mesmaLinha = function(v){ var l=String(Array.isArray(v)?(v[1]||v[2]||''):((v.linha||v.servico||v.route_id||v.codigo||v.id_linha||''))).trim(); if(!l) return false; if(l===codigo) return true; if(l.split(' ')[0]===codigo) return true; var dL=l.replace(/\D/g,''); var dC=String(codigo).replace(/\D/g,''); if(dL && dC && dL===dC) return true; return false; };
+  var _mesmaLinha = function(v){ var l=String(Array.isArray(v)?(v[1]||v[2]||''):((v.linha||v.servico||v.route_id||v.codigo||v.id_linha||''))).trim(); if(!l) return false; if(l===codigo) return true; if(l.split(' ')[0]===codigo) return true; var dL=l.replace(/\D/g,''); var dC=String(codigo).replace(/\D/g,''); if(dL && dC && parseInt(dL,10)===parseInt(dC,10)) return true; return false; };
   var _iconeBus = function(){ return L.divIcon({className:'', html:'<div style="width:33px;height:33px;background:#FFFFFF;border:2px solid #000000;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="'+BUS_IMG+'" style="width:23px;height:23px;object-fit:contain;background:#FFFFFF"></div>', iconSize:[33,33], iconAnchor:[17,17]}); };
   var _popupBus = function(pref){ return '<span style="font-size:13px;line-height:1.25">'+pref+'</span>'; };
   var _prefixoVeiculo=function(nv){
