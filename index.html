@@ -450,26 +450,35 @@ async function _buscarVeiculos(){
   var urls = [ base + '?modo=brt&limit=5000' + _cb, base + '?modo=BRT&limit=5000' + _cb, base + '?sistema=brt&limit=5000' + _cb, base + '?limit=5000' + _cb ];
   var fontes = [];
   urls.forEach(function(u){ fontes.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)); fontes.push('https://corsproxy.io/?url=' + encodeURIComponent(u)); fontes.push('https://api.allorigins.win/get?url=' + encodeURIComponent(u)); });
-  if(window._fonteBRTok != null && fontes[window._fonteBRTok]){ var _f0 = fontes.splice(window._fonteBRTok,1)[0]; fontes.unshift(_f0); }
-  var ultimoTexto = '';
-  for(var i=0;i<fontes.length;i++){
+  // Tenta todas as fontes ao mesmo tempo e usa a primeira que devolver onibus.
+  // Antes era uma por vez: se as primeiras demorassem/falhassem, so aparecia o trajeto.
+  var _tentar = async function(url){
+    var _ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var _timer = _ctrl ? setTimeout(function(){ try{_ctrl.abort();}catch(e){} }, 10000) : null;
     try{
-      var _ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var _timer = _ctrl ? setTimeout(function(){ try{_ctrl.abort();}catch(e){} }, 7000) : null;
-      var r = await fetch(fontes[i], _ctrl ? {signal:_ctrl.signal, cache:'no-store'} : {cache:'no-store'});
-      if(_timer) clearTimeout(_timer);
-      if(!r.ok){ ultimoTexto = 'HTTP ' + r.status; continue; }
+      var r = await fetch(url, _ctrl ? {signal:_ctrl.signal, cache:'no-store'} : {cache:'no-store'});
+      if(!r.ok) return null;
       var txt = await r.text();
-      if(!txt || txt.length < 10){ ultimoTexto = 'resposta vazia'; continue; }
-      ultimoTexto = txt.slice(0, 300);
+      if(!txt || txt.length < 10) return null;
       var j = JSON.parse(txt);
-      if(j && typeof j.contents === 'string'){ try{ j = JSON.parse(j.contents); }catch(e){ continue; } }
+      if(j && typeof j.contents === 'string') j = JSON.parse(j.contents);
       var lista = _extrair(j);
-      if(lista && lista.length){ window._fonteBRTok = (i===0 && window._fonteBRTok != null) ? window._fonteBRTok : i; return {veiculos: lista, _debug: ''}; }
-      ultimoTexto = '0 veiculos legiveis. Resposta: ' + txt.slice(0, 200);
-    }catch(e){ ultimoTexto = 'erro: ' + String(e && e.message || e); }
-  }
-  return {veiculos: [], _debug: ultimoTexto};
+      return (lista && lista.length) ? lista : null;
+    }catch(e){ return null; }
+    finally{ if(_timer) clearTimeout(_timer); }
+  };
+  var lista = await new Promise(function(resolve){
+    var restantes = fontes.length, feito = false;
+    if(!restantes){ resolve(null); return; }
+    fontes.forEach(function(url){
+      _tentar(url).then(function(l){
+        if(feito) return;
+        if(l && l.length){ feito = true; resolve(l); return; }
+        if(--restantes === 0) resolve(null);
+      });
+    });
+  });
+  return {veiculos: lista || [], _debug: ''};
 }
 
 async function abrirMapaBRT(sentido){
@@ -530,14 +539,15 @@ async function abrirMapaBRT(sentido){
         var jj=await _buscarVeiculos();
         var vv=(jj.veiculos||jj.resultado||jj.data||jj.vehicles||jj||[]).filter(_mesmaLinha);
         if(vv.length){
+          window._temOnibusBRT = true;
           var vistos={};
           vv.forEach(function(nv){ var mk=_colocarVeiculo(map, nv); if(mk){ var k=_prefixoVeiculo(nv); vistos[k]=true; } });
           Object.keys(window._marcadoresBRT).forEach(function(k){ if(!vistos[k]){ map.removeLayer(window._marcadoresBRT[k]); delete window._marcadoresBRT[k]; } });
         }
       }catch(e){}
-      window._intervalBRT = setTimeout(_atualizarBRT, 15000);
+      window._intervalBRT = setTimeout(_atualizarBRT, window._temOnibusBRT ? 15000 : 5000);
     };
-    window._intervalBRT = setTimeout(_atualizarBRT, 15000);
+    window._intervalBRT = setTimeout(_atualizarBRT, 5000);
     (async function(){
       try{
         var routesTxt = await (await fetch('routes.txt')).text();
